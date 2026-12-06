@@ -989,7 +989,7 @@ public final class CxExporter {
 			for ( Map.Entry<String, Object> e: row.getAllValues().entrySet()) {
 				Object value = e.getValue();
 				String name = e.getKey();
-				if (isNotNullandFinite(value) && !Settings.isIgnore(name, Settings.IGNORE_NODE_ATTRIBUTES, value) &&
+				if (isNotNullandFinite(value) && !Settings.isIgnore(name, Settings.CX2_IGNORE_NODE_ATTRIBUTES, value) &&
 					   (nodeColumns == null || nodeColumns.contains(name))) {
 					nodeAttrs.put(name, value);	
 				}
