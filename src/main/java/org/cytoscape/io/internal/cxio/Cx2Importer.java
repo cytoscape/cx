@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.cytoscape.io.internal.CxPreferences;
@@ -25,7 +26,6 @@ import org.cytoscape.model.CyNetworkFactory;
 import org.cytoscape.model.CyNode;
 import org.cytoscape.model.CyRow;
 import org.cytoscape.model.CyTable;
-import org.cytoscape.model.subnetwork.CyRootNetwork;
 import org.cytoscape.model.subnetwork.CySubNetwork;
 import org.cytoscape.view.model.CyNetworkView;
 import org.cytoscape.view.model.CyNetworkViewFactory;
@@ -385,35 +385,29 @@ public final class Cx2Importer {
 		}	
     }
     
-    private void addOpaqueAspectElement(CxOpaqueAspectElement e) {
-    	Collection<CxOpaqueAspectElement> aspect = this.opaqueAspects.get(e.getAspectName());
-    	if ( aspect == null)
-    		aspect = new ArrayList<>();
-    	aspect.add(e);
-    }
-    
+	private void addOpaqueAspectElement(CxOpaqueAspectElement element) {
+		opaqueAspects.computeIfAbsent(element.getAspectName(), name -> new ArrayList<>()).add(element);
+	}
+
 	private void serializeOpaqueAspects() {
 		ObjectMapper mapper = new ObjectMapper();
+		CyTable table = base.getDefaultNetworkTable();
 
-		opaqueAspects.forEach((name, opaque) -> {
+		opaqueAspects.forEach((name, elements) -> {
 			if (ArrayUtils.contains(NiceCyRootNetwork.UNSERIALIZED_OPAQUE_ASPECTS, name)) {
-				// Do not serialize some opaque aspects
 				return;
 			}
-				String column = CxUtil.OPAQUE_ASPECT_PREFIX + name;
-				CyTable table = base.getTable(CyNetwork.class, CyRootNetwork.SHARED_ATTRS);
 
-				String aspectStr;
-				try {
-					aspectStr = mapper.writeValueAsString(opaque);
-					CxUtil.createColumn(table, name, String.class, true);
-					table.getRow(base.getSUID()).set(column, aspectStr);
-				} catch (JsonProcessingException e) {	
-					//TODO: log warning messages.
-					e.printStackTrace();
-				}
-
-			
+			String column = CxUtil.OPAQUE_ASPECT_PREFIX + name;
+			try {
+				String json = mapper.writeValueAsString(elements.stream()
+						.map(CxOpaqueAspectElement::getElementObject)
+						.collect(Collectors.toList()));
+				CxUtil.createColumn(table, column, String.class, true);
+				table.getRow(base.getSUID()).set(column, json);
+			} catch (JsonProcessingException e) {
+				e.printStackTrace();
+			}
 		});
 	}
 
