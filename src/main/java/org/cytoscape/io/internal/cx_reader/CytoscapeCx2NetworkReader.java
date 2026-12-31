@@ -53,7 +53,7 @@ public class CytoscapeCx2NetworkReader extends AbstractCyNetworkReader {
 		try {
 			return cx2Importer.createView();
 		} catch (Exception e) {
-			LoggerFactory.getLogger("CX2 Importer").error(e.getMessage());
+			LoggerFactory.getLogger(CytoscapeCx2NetworkReader.class).error("Could not create the view of " + network, e);
 			return null;
 		}
 	}

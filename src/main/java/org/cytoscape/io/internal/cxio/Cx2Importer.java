@@ -831,9 +831,7 @@ public final class Cx2Importer {
 				String attrName = defination.getAttributeName();
 				switch (mapping.getValue().getType()) {
 				case PASSTHROUGH: {
-			        ATTRIBUTE_DATA_TYPE dtype = getAttrDataType(myClass,attrName); 
-			        if (dtype == null)
-			        	dtype = defination.getAttributeType();
+			        ATTRIBUTE_DATA_TYPE dtype = getMappingDataType(myClass, defination, ATTRIBUTE_DATA_TYPE.STRING);
 					ViewMaker.addPasstroughMapping(style, vp,attrName,CxUtil.getDataType(dtype));
 					break;
 				}
@@ -855,9 +853,7 @@ public final class Cx2Importer {
 	private void addDiscreteMapping(Class<?> typeClass, VisualLexicon lexicon, MappingDefinition def, VisualStyle style,
                                                 VisualProperty vp,String cx2VpName ) throws NdexException {
         String colName = def.getAttributeName();
-        ATTRIBUTE_DATA_TYPE dtype = getAttrDataType(typeClass,colName); 
-        if ( dtype == null)
-        	dtype = def.getAttributeType();
+        ATTRIBUTE_DATA_TYPE dtype = getMappingDataType(typeClass, def, getValueType(def.getMapppingList()));
 		DiscreteMapping dmf = (DiscreteMapping) ViewMaker.vmf_factory_d.createVisualMappingFunction(colName, CxUtil.getDataType(dtype), vp);
     
         for ( Map<String,Object> mappingEntry: def.getMapppingList()) {
@@ -880,9 +876,7 @@ public final class Cx2Importer {
 	private void addContinuousMapping(Class<?> typeClass, VisualLexicon lexicon, MappingDefinition def, VisualStyle style,
 			VisualProperty vp, String cx2VpName) throws NdexException {
 		String colName = def.getAttributeName();
-		ATTRIBUTE_DATA_TYPE dtype = getAttrDataType(typeClass, colName);
-		if ( dtype == null)
-			dtype = def.getAttributeType();
+		ATTRIBUTE_DATA_TYPE dtype = getMappingDataType(typeClass, def, ATTRIBUTE_DATA_TYPE.DOUBLE);
 		ContinuousMapping cmf = (ContinuousMapping) ViewMaker.vmf_factory_c.createVisualMappingFunction(colName,
 				CxUtil.getDataType(dtype), vp);
 		
@@ -969,6 +963,40 @@ public final class Cx2Importer {
 		return v;
 	}
 	
+	/**
+	 * The type of the column that a mapping uses. A style may refer to a column that the network doesn't
+	 * have, and CX2 doesn't require the mapping to state its type then.
+	 */
+	private ATTRIBUTE_DATA_TYPE getMappingDataType(Class<?> typeClass, MappingDefinition def,
+			ATTRIBUTE_DATA_TYPE defaultType) throws NdexException {
+		ATTRIBUTE_DATA_TYPE dtype = getAttrDataType(typeClass, def.getAttributeName());
+		if (dtype == null)
+			dtype = def.getAttributeType();
+		return dtype == null ? defaultType : dtype;
+	}
+
+	/** The type that fits all the "v" values of a discrete mapping. */
+	static ATTRIBUTE_DATA_TYPE getValueType(List<Map<String, Object>> discreteMappings) {
+		boolean booleans = true;
+		boolean integers = true;
+		boolean longs = true;
+		boolean numbers = true;
+		for (Map<String, Object> entry : discreteMappings) {
+			final Object v = entry.get("v");
+			booleans &= v instanceof Boolean;
+			integers &= v instanceof Integer;
+			longs &= v instanceof Integer || v instanceof Long;
+			numbers &= v instanceof Number;
+		}
+		if (discreteMappings.isEmpty())
+			return ATTRIBUTE_DATA_TYPE.STRING;
+		return booleans ? ATTRIBUTE_DATA_TYPE.BOOLEAN
+				: integers ? ATTRIBUTE_DATA_TYPE.INTEGER
+				: longs ? ATTRIBUTE_DATA_TYPE.LONG
+				: numbers ? ATTRIBUTE_DATA_TYPE.DOUBLE
+				: ATTRIBUTE_DATA_TYPE.STRING;
+	}
+
 	private ATTRIBUTE_DATA_TYPE getAttrDataType(Class<?> typeClass, String attrName) throws NdexException {
 		
 		Map<String,DeclarationEntry> decls = null;

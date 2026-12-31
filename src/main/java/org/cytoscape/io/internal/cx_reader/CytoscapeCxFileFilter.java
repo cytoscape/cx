@@ -75,6 +75,10 @@ public class CytoscapeCxFileFilter extends BasicCyFileFilter {
      */
     protected static String getCXstartElement(final InputStream stream) {
         final String header = getHeaderCharacters(stream, 400);
+        // CX2 also has a "metaData" element near the start, but this reader can't read it
+        if (CytoscapeCx2FileFilter.CX2_HEADER_PATTERN.matcher(header).find()) {
+            return null;
+        }
         final Matcher matcher = CX_HEADER_PATTERN.matcher(header);
         String root = null;
 
