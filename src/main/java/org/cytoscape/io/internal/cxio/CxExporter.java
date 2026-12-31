@@ -348,9 +348,9 @@ public final class CxExporter {
 		return pre_meta_data;
 	}
 	
-	private List<CxMetadata> getCx2Metadata(Collection<String> aspects, CxAttributeDeclaration attrDecls) {
+	private List<CxMetadata> getCx2Metadata(Collection<String> aspects, CxAttributeDeclaration attrDecls,
+			Map<String, JsonNode> opaqueAspects) {
 		List<CxMetadata> result = new ArrayList<>();
-		List<CxMetadata> opapqueAspects = CxUtil.getOpaqueAspects(baseNetwork);
 		if( !attrDecls.getDeclarations().isEmpty())
 			result.add(new CxMetadata(CxAttributeDeclaration.ASPECT_NAME,1));
 		
@@ -385,8 +385,7 @@ public final class CxExporter {
 			}	
 		
 			result.add(new CxMetadata(AbstractTableVisualProperty.ASPECT_NAME));
-			//add the opaqueAspect matadata
-			result.addAll(opapqueAspects);
+			opaqueAspects.forEach((name, elements) -> result.add(new CxMetadata(name, elements.size())));
 			
 		} else {
 			//TODO: only get the specified. 
@@ -595,14 +594,8 @@ public final class CxExporter {
 				if ( e.getValue() != null && 
 					!Settings.isIgnore(columnName, Settings.IGNORE_NETWORK_ATTRIBUTES, e.getValue()) &&
 					(networkColumns == null || networkColumns.contains(columnName))) {
-					if (columnName.startsWith(CxUtil.OPAQUE_ASPECT_PREFIX)) {
-						String opaqueAspName = columnName.substring(CxUtil.OPAQUE_ASPECT_PREFIX.length()); 
-						cx2writer.writeAspectFromJSONString(columnName, (String) e.getValue());
-					} else {
-						// add network attribute.
-						Object v = e.getValue();
-						if (isNotNullandFinite(v))
-							result.add(columnName, v);
+					if (!columnName.startsWith(CxUtil.OPAQUE_ASPECT_PREFIX) && isNotNullandFinite(e.getValue())) {
+						result.add(columnName, e.getValue());
 					}
 				}
 			}
@@ -614,6 +607,30 @@ public final class CxExporter {
 	}
 	
 	
+	private Map<String, JsonNode> getCx2OpaqueAspects(CySubNetwork subnet) throws IOException {
+		Map<String, JsonNode> aspects = new LinkedHashMap<>();
+		if (omitOpaqueAspects) {
+			return aspects;
+		}
+
+		CyRow row = subnet.getRow(subnet, CyNetwork.DEFAULT_ATTRS);
+		Map<String, Object> values = row == null ? null : row.getAllValues();
+		if (values == null) {
+			return aspects;
+		}
+
+		ObjectMapper mapper = new ObjectMapper();
+		for (Map.Entry<String, Object> entry : values.entrySet()) {
+			String column = entry.getKey();
+			if (column.startsWith(CxUtil.OPAQUE_ASPECT_PREFIX) && entry.getValue() instanceof String
+					&& (networkColumns == null || networkColumns.contains(column))) {
+				String name = column.substring(CxUtil.OPAQUE_ASPECT_PREFIX.length());
+				aspects.put(name, mapper.readTree((String) entry.getValue()));
+			}
+		}
+		return aspects;
+	}
+
 	private void writeTableVisualStyles(CXWriter cx2Writer) throws IOException, NdexException {
 		var appManager = CyServiceModule.getService(CyApplicationManager.class);
         var tableViewManager = CyServiceModule.getService(CyTableViewManager.class);
@@ -1910,7 +1927,8 @@ public final class CxExporter {
 		CXWriter cx2Writer = new CXWriter(out, false);
 
 		CxAttributeDeclaration attrDecls = getAttributeDeclarations();
-		List<CxMetadata> metadata = getCx2Metadata(aspects, attrDecls);
+		Map<String, JsonNode> opaqueAspects = getCx2OpaqueAspects(subNet);
+		List<CxMetadata> metadata = getCx2Metadata(aspects, attrDecls, opaqueAspects);
 		
 		cx2Writer.writeMetadata(metadata);
 
@@ -1926,7 +1944,7 @@ public final class CxExporter {
 			if ( !attrDecls.getDeclarations().isEmpty())
 				cx2Writer.writeFullAspectFragment(Arrays.asList(attrDecls));
 			
-			//Write network attributes and opaque aspects
+			// Write network attributes
 			if ( attrDecls.getAttributesInAspect(CxNetworkAttribute.ASPECT_NAME)!=null) {
 				writeCx2NetworkAttributes(cx2Writer);
 			}
@@ -1937,6 +1955,9 @@ public final class CxExporter {
 			writeCx2Edges(cx2Writer);
 			writeCX2VisualProperties (cx2Writer);	
 			writeTableVisualStyles(cx2Writer);
+			for (Map.Entry<String, JsonNode> aspect : opaqueAspects.entrySet()) {
+				cx2Writer.writeAspectFromJSONString(aspect.getKey(), aspect.getValue().toString());
+			}
 			
 		} catch (final Exception e) {
 			e.printStackTrace();
