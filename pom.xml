@@ -262,7 +262,8 @@
 		<dependency>
 			<groupId>org.cytoscape</groupId>
 			<artifactId>group-impl</artifactId>
-			<version>${cytoscape.api.version}</version>
+			<!-- Only used by tests. The 3.11 snapshot isn't on Nexus -->
+			<version>3.10.0</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
